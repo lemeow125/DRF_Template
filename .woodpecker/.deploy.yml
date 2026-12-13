@@ -15,10 +15,11 @@ steps:
       - chmod 600 /root/.ssh/id_rsa
       - echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > /root/.ssh/config
       - |
-        ssh "$SSH_HOST" " 
+        ssh "$SSH_HOST" "
+          set -e
           cd \"$PROJECT_DIRECTORY\"
-          docker compose down
-          wget -O docker-compose.yml '$DOCKER_COMPOSE_URL'
+          wget -O docker-compose.yml.new '$DOCKER_COMPOSE_URL'
+          mv docker-compose.yml.new docker-compose.yml
 
           if grep -q '^VERSION=' .env; then
             sed -i \"s|^VERSION=.*|VERSION=$CI_COMMIT_SHA|\" .env
@@ -26,7 +27,9 @@ steps:
             echo \"VERSION=$CI_COMMIT_SHA\" >> .env
           fi
 
-          docker compose up -d
+          docker compose pull
+          docker compose down --remove-orphans
+          docker compose up -d --no-build
           docker image prune -af
           sleep 120
           docker compose logs
